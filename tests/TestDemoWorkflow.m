@@ -45,6 +45,37 @@ classdef TestDemoWorkflow < matlab.unittest.TestCase
     end
 
     methods (Test)
+        function resultManagementAndDashboardAgreeOnDiagnosticPreprocessing(testCase)
+            config = testCase.menuOptions("diagnostic-preprocessing");
+            scriptedMenu(config, ["3", "4", "0"]);
+            alternate = struct('ImageSize', [4 4]);
+            [~, pca] = run_pca_analysis(testCase.Training, struct(), alternate, [], false, false);
+            [~, lda] = run_lda_analysis(testCase.Training, struct(), alternate, [], false);
+            defaults = defaultPipelineConfig();
+            for data = [struct('Projection', pca), struct('Projection', lda)]
+                projection = data.Projection;
+                projection.Scope = projection.Scope + " | Synthetic fixture";
+                [~, alternatePath] = demoPresentation.diagnosticStore("save", config.OutputDirectory, ...
+                    projection.Kind, projection);
+                identity = struct('Digest', projection.DatasetSHA256, 'SampleCount', projection.NumSamples, ...
+                    'Preprocessing', defaults.Preprocessing);
+                [loaded, reason] = demoPresentation.diagnosticStore("load", config.OutputDirectory, projection.Kind, identity);
+                testCase.assertNotEmpty(loaded, reason);
+                testCase.verifyEqual(loaded.Preprocessing, defaults.Preprocessing);
+                testCase.verifyNotEqual(loaded.Preprocessing, projection.Preprocessing);
+                testCase.verifyTrue(isfolder(alternatePath));
+            end
+            report = reset_results("clean-incompatible", TrainingPath=testCase.Training, TestingPath=testCase.Testing, ...
+                OutputDirectory=config.OutputDirectory, Synthetic=true, Confirmation="ARCHIVE");
+            rows = report.Runs([report.Runs.State] == "Incompatible");
+            testCase.verifyEqual(sort([rows.Type]), ["LDA diagnostic", "PCA diagnostic"]);
+            testCase.verifyTrue(all(contains([rows.Detail], "different preprocessing")));
+            testCase.verifyTrue(all(~isfolder(fullfile(config.OutputDirectory, [rows.Path]))));
+            kept = report.Runs([report.Runs.State] == "Compatible");
+            testCase.verifyNumElements(kept, 2);
+            testCase.verifyTrue(all(isfolder(fullfile(config.OutputDirectory, [kept.Path]))));
+        end
+
         function resultCleanupKeepsVerifiedRunsAndOfflineAttempts(testCase)
             fixture = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
             output = fullfile(string(fixture.Folder), "clean");

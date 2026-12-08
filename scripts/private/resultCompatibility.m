@@ -10,6 +10,8 @@ try
     [options.TrainingPath, options.TestingPath] = ...
         finalInternal.resolveTrainingPath(options.TrainingPath, options.TestingPath);
     training = demoCatalogTraining(options);
+    defaults = defaultPipelineConfig();
+    training.Preprocessing = defaults.Preprocessing;
 catch cause
     trainingError = string(cause.message);
 end
@@ -28,8 +30,17 @@ for k = 1:numel(runs)
             runs(k).Detail = "Training data could not be verified: " + trainingError;
         elseif identity.SampleCount == training.SampleCount && identity.Synthetic == training.Synthetic && ...
                 strcmpi(identity.Digest, training.Digest)
-            runs(k).State = "Compatible";
-            runs(k).Detail = detail;
+            mismatch = "";
+            if isfield(identity, 'DiagnosticManifest')
+                mismatch = demoPresentation.diagnosticMismatch(identity.DiagnosticManifest, training);
+            end
+            if mismatch == ""
+                runs(k).State = "Compatible";
+                runs(k).Detail = detail;
+            else
+                runs(k).State = "Incompatible";
+                runs(k).Detail = mismatch;
+            end
         else
             runs(k).State = "Incompatible";
             runs(k).Detail = "Training fingerprint, sample count or data scope differs.";
@@ -143,6 +154,7 @@ switch type
         kind = lower(extractBefore(type, " "));
         [~, meta] = demoPresentation.readDiagnostic(path, kind);
         identity = datasetIdentity(meta.DatasetSHA256, meta.NumSamples, endsWith(string(meta.Scope), " | Synthetic fixture"));
+        identity.DiagnosticManifest = meta;
         detail = "Validated projection | source commit " + string(meta.Revision);
 end
 end

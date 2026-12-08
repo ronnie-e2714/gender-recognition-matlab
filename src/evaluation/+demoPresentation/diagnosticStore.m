@@ -31,13 +31,8 @@ for k = order
     end
     try
         [saved, meta] = demoPresentation.readDiagnostic(file.folder, kind);
-        if ~strcmpi(meta.DatasetSHA256, identity.Digest) || meta.NumSamples ~= identity.SampleCount
-            reason = "Saved projection diagnostic belongs to another training dataset.";
-            continue
-        end
-        if isfield(identity, 'Preprocessing') && ...
-                ~strcmp(jsonencode(meta.Preprocessing), jsonencode(identity.Preprocessing))
-            reason = "Saved projection diagnostic uses different preprocessing settings.";
+        reason = demoPresentation.diagnosticMismatch(meta, identity);
+        if reason ~= ""
             continue
         end
         data = saved;

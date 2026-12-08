@@ -52,6 +52,10 @@ end
 function type = resultType(key, path)
 key = regexprep(key, '^demo/', '');
 type = "";
+if key == "cross-validation/comparison"
+    type = "CV comparison";
+    return
+end
 rules = ["^(cross-validation/)?baseline/run-", "Baseline"; ...
     "^(cross-validation/)?nested/run-", "Nested"; "^final-evaluation/run-", "Final models"; ...
     "^((independent-test|retrospective-validation)/)?attempt-", "Independent test"; ...
@@ -113,7 +117,7 @@ attempt = ["test-metadata.json", "dataset-integrity.json", "cv-comparison.json",
     "predictions.mat", "evaluation-results.json", "evaluation-summary.csv"];
 charts = "(accuracy-auc|mean-roc|fold-roc|confusion-matrices|fold-performance|computational-cost|" + ...
     "model-complexity|test-roc|roc|inference-time|cross-validation-vs-independent|" + ...
-    "baseline-vs-nested(-roc|-cost)?|training-dataset|images-by-fold|subjects-by-class-and-fold|" + ...
+    "baseline-vs-nested(-roc|-cost)?|verified-experiment-summary|training-dataset|images-by-fold|subjects-by-class-and-fold|" + ...
     "subjects-by-fold|pca-spectrum-and-variance|pca-eigenfaces|pca-class-projections|" + ...
     "fisher-lda-class-projections|model-size-and-complexity|training-time|frozen-model-inference)\.(pdf|png)$";
 pattern = "";
@@ -142,6 +146,9 @@ switch kind
         dirs = "figures";
     case {"PCA diagnostic", "LDA diagnostic"}
         names = ["diagnostic.json", "projection.mat"];
+        dirs = strings(1, 0);
+    case "CV comparison"
+        names = ["baseline-vs-nested.png", "baseline-vs-nested.pdf"];
         dirs = strings(1, 0);
     otherwise
         pattern = "^(baseline/|nested/|independent/)?" + charts;

@@ -13,6 +13,37 @@ classdef TestResultManagement < matlab.unittest.TestCase
     end
 
     methods (Test)
+        function managesDashboardAndComparisonExports(testCase)
+            summary = "demo/figures-fixture";
+            comparison = "cross-validation/comparison";
+            mixed = "demo/cross-validation/comparison";
+            privateFile = fullfile(testCase.Output, mixed, "notes.pdf");
+            for directory = [summary, comparison, mixed]
+                mkdir(fullfile(testCase.Output, directory));
+                name = "baseline-vs-nested";
+                if directory == summary
+                    name = "verified-experiment-summary";
+                end
+                for extension = [".png", ".pdf"]
+                    writelines("synthetic export", fullfile(testCase.Output, directory, name + extension));
+                end
+            end
+            writelines("keep", privateFile);
+            preview = testCase.manage();
+            testCase.verifyEqual(sort([preview.Runs.Path]), sort([summary, comparison]));
+            testCase.verifyTrue(any(contains(preview.Unknown, "notes.pdf")));
+            testCase.verifyFalse(testCase.manage("clean-incompatible", Confirmation="ARCHIVE").Changed);
+            archived = testCase.manage("archive", Confirmation="ARCHIVE");
+            testCase.verifyFalse(isfolder(fullfile(testCase.Output, summary)));
+            testCase.verifyFalse(isfolder(fullfile(testCase.Output, comparison)));
+            testCase.verifyTrue(isfile(privateFile));
+            [~, name] = fileparts(archived.Archive);
+            restored = testCase.manage("restore", Archive=name, Confirmation="RESTORE");
+            testCase.verifyTrue(restored.Changed);
+            testCase.verifyTrue(isfile(fullfile(testCase.Output, summary, "verified-experiment-summary.pdf")));
+            testCase.verifyTrue(isfile(fullfile(testCase.Output, comparison, "baseline-vs-nested.png")));
+        end
+
         function emptyAndMissingOutputsStayReadOnly(testCase)
             report = testCase.manage();
             testCase.verifyEmpty(report.Runs);
